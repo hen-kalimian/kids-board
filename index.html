@@ -548,7 +548,7 @@ function renderSchool() {
   var wait = pending().filter(function (p) { return done.indexOf(p.text) < 0 && Date.now() - p.at < 3 * 86400e3; });
   ls('kb-pending', JSON.stringify(wait));
   var box = $('sent'); box.textContent = '';
-  wait.slice().reverse().forEach(function (p) { var d = el('div'); d.appendChild(el('b', null, 'התקבל, העדכון בדרך (בדרך כלל כמה דקות)')); d.appendChild(document.createTextNode(p.text)); box.appendChild(d); });
+  wait.slice().reverse().forEach(function (p) { var d = el('div'); d.appendChild(el('b', null, 'התקבל, העדכון בדרך (בדרך כלל תוך 10 עד 15 דקות)')); d.appendChild(document.createTextNode(p.text)); box.appendChild(d); });
   replies.slice(-3).reverse().forEach(function (r) { var d = el('div'); d.appendChild(el('b', null, dm(r.at) + ' · ' + r.done)); d.appendChild(document.createTextNode('ביקשת: ' + r.text)); box.appendChild(d); });
   var ch = $('changes'); ch.textContent = '';
   (SCHOOL.changes || []).forEach(function (c) {
