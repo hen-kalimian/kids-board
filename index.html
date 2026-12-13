@@ -544,7 +544,7 @@ function loadSchool() {
 }
 function dm(iso) { var d = String(iso).slice(0, 10).split('-'); return d[2] + '.' + d[1]; }
 function renderSchool() {
-  var replies = SCHOOL.replies || [], done = replies.map(function (r) { return r.text; });
+  var replies = (SCHOOL.replies || []).filter(function (r) { return r.where !== 'links'; }), done = replies.map(function (r) { return r.text; });
   var wait = pending().filter(function (p) { return done.indexOf(p.text) < 0 && Date.now() - p.at < 3 * 86400e3; });
   ls('kb-pending', JSON.stringify(wait));
   var box = $('sent'); box.textContent = '';
