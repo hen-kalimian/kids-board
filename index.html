@@ -134,6 +134,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--fuchsia)
 .sent b{display:block;color:var(--deep)}
 .chg{background:#E6F7F0;border-color:var(--mint2)}
 .chg ul{margin:4px 0 0;padding-inline-start:18px;font-size:14px}
+.tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;margin-top:10px}
+.tt>div{background:#fff;border:2px solid #FBC5D6;border-radius:14px;padding:6px 8px;min-width:0}
+.tt b{display:block;text-align:center;background:#FDE1EA;color:#B8236B;border-radius:9px;margin-bottom:4px}
+.tt ol{margin:0;padding-inline-start:20px;font-size:14px;line-height:1.5}
 .mail{border:2px solid var(--pink);border-radius:16px;padding:9px 12px;font-size:14px;word-break:break-word}
 .mail .top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .mail h4{margin:3px 0 2px;font-size:15px;color:var(--deep)}
@@ -553,7 +557,9 @@ function renderSchool() {
   var ch = $('changes'); ch.textContent = '';
   (SCHOOL.changes || []).forEach(function (c) {
     var d = el('div', 'box chg'); d.appendChild(el('h2', null, c.title));
-    var ul = el('ul'); (c.lines || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); d.appendChild(ul); ch.appendChild(d);
+    var ul = el('ul'); (c.lines || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); d.appendChild(ul);
+    if (c.days) { var tt = el('div', 'tt'); c.days.forEach(function (x) { var col = el('div'); col.appendChild(el('b', null, x.day)); var ol = el('ol'); x.lessons.forEach(function (t) { ol.appendChild(el('li', null, t)); }); col.appendChild(ol); tt.appendChild(col); }); d.appendChild(tt); }
+    ch.appendChild(d);
   });
   var mails = SCHOOL.mails || [], list = $('mails'); list.textContent = '';
   $('mailBox').classList.toggle('hide', !mails.length);
