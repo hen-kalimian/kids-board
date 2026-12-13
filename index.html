@@ -126,6 +126,19 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--fuchsia)
 .note{font-size:13px;color:var(--muted);text-align:center;margin-top:14px}
 .upd{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
 .lock{text-align:center;padding:40px 10px;color:var(--muted)}
+/* תיבה ישירה, שינויים ומיילים (13.12.26) */
+.quick{border-color:var(--mint2)}
+.quick textarea{min-height:72px}
+.sent{display:grid;gap:6px;margin-top:6px}
+.sent div{font-size:13px;background:#F4FBF8;border:1px solid var(--line);border-radius:12px;padding:7px 10px;white-space:pre-wrap;word-break:break-word}
+.sent b{display:block;color:var(--deep)}
+.chg{background:#E6F7F0;border-color:var(--mint2)}
+.chg ul{margin:4px 0 0;padding-inline-start:18px;font-size:14px}
+.mail{border:2px solid var(--pink);border-radius:16px;padding:9px 12px;font-size:14px;word-break:break-word}
+.mail .top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.mail h4{margin:3px 0 2px;font-size:15px;color:var(--deep)}
+.mail .todo{margin-top:4px;background:var(--sky);border-radius:10px;padding:4px 8px;font-weight:700;font-size:13px}
+.mail a{font-size:13px;color:#2B5C86;font-weight:700}
 .hide{display:none!important}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(art/boys.png) center 60%/min(78vw,600px) no-repeat;opacity:.17;pointer-events:none}
 </style>
@@ -146,6 +159,18 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(art/boy
       <div class="legend" id="legKinds"></div>
     </div>
 
+    <div class="box quick">
+      <h2>שינוי בלוח</h2>
+      <form id="qf">
+        <textarea id="qtext" maxlength="1000" aria-label="מה לשנות או להוסיף" placeholder="כתבי כאן כל שינוי: להוסיף אירוע, לעדכן שעה, לבטל, לשנות מערכת שעות או את העיצוב"></textarea>
+        <div class="btns" style="margin-top:0"><button class="btn b-pink" type="submit" id="qsend">לעדכן את הלוח</button></div>
+        <div class="msg" id="qmsg"></div>
+      </form>
+      <div class="sent" id="sent"></div>
+    </div>
+
+    <div id="changes"></div>
+
     <div class="nav">
       <button type="button" class="ar" id="prev" aria-label="שבועיים אחורה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
       <div class="rngw"><div class="rng" id="rng"></div><button type="button" class="tdy" id="today">חזרה להיום</button></div>
@@ -160,13 +185,15 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(art/boy
       <div class="list" id="agenda"></div>
     </div>
 
+    <div class="box hide" id="mailBox">
+      <h2>מיילים מבית הספר עדיני</h2>
+      <div class="list" id="mails"></div>
+      <div class="btns"><button class="btn b-soft hide" type="button" id="moreMails">עוד מיילים</button></div>
+    </div>
+
     <div class="box" id="noteBox">
-      <h2 id="formTitle">שלחי הערה ללוח</h2>
+      <h2 id="formTitle">הוספת אירוע</h2>
       <form id="f">
-        <div class="seg">
-          <label><input type="radio" name="mode" value="event" checked><span>אירוע חדש להוסיף</span></label>
-          <label><input type="radio" name="mode" value="design"><span>הערת עיצוב</span></label>
-        </div>
         <div>
           <div style="font-size:14px;font-weight:500;color:var(--deep);margin-bottom:4px">למי מהילדים</div>
           <div class="kidpick" id="kidpick"></div>
@@ -187,11 +214,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(art/boy
           </label>
           <label>פרטים מלאים
             <textarea id="details" rows="3" maxlength="800" placeholder="מה להביא, לבוש, חומר למבחן, אישורים..."></textarea>
-          </label>
-        </div>
-        <div id="dsFields" class="hide">
-          <label>מה לשנות בלוח
-            <textarea id="dtext" rows="4" maxlength="1000" placeholder="לדוגמה: להגדיל את האייקונים, לשנות את הצבע של עדן"></textarea>
           </label>
         </div>
         <div class="btns"><button class="btn b-pink" type="submit" id="send">שליחה</button><button class="btn b-soft hide" type="button" id="cancelEdit">ביטול עריכה</button></div>
@@ -476,20 +498,16 @@ function openEvent(e) {
 
 // ---- טופס ----
 var EDITING = null;
-function mode() { return document.querySelector('input[name=mode]:checked').value; }
-function syncMode() { var ev = mode() === 'event'; $('evFields').classList.toggle('hide', !ev); $('dsFields').classList.toggle('hide', ev); }
-document.querySelectorAll('input[name=mode]').forEach(function (r) { r.addEventListener('change', syncMode); });
 function pickedKids() { return [].filter.call($('kidpick').querySelectorAll('input:not(#kAll)'), function (x) { return x.checked; }).map(function (x) { return x.value; }); }
 function setKids(ids) { $('kidpick').querySelectorAll('input').forEach(function (x) { x.checked = x.id === 'kAll' ? ids.length >= 4 : ids.indexOf(x.value) >= 0; }); }
-function resetForm() { $('f').reset(); EDITING = null; setKids([]); $('formTitle').textContent = 'שלחי הערה ללוח'; $('send').textContent = 'שליחה'; $('cancelEdit').classList.add('hide'); document.querySelectorAll('input[name=mode]').forEach(function (r) { r.disabled = false; }); syncMode(); }
+function resetForm() { $('f').reset(); EDITING = null; setKids([]); $('formTitle').textContent = 'הוספת אירוע'; $('send').textContent = 'שליחה'; $('cancelEdit').classList.add('hide'); }
 function startEdit(e) {
   resetForm(); EDITING = e;
-  document.querySelector('input[name=mode][value=event]').checked = true; document.querySelectorAll('input[name=mode]').forEach(function (r) { r.disabled = true; }); syncMode();
   setKids(kidIds(e.kids)); $('kind').value = e.kind; $('title').value = e.title; $('date').value = e.date; $('time').value = e.time; $('place').value = e.place; $('details').value = e.details;
   $('formTitle').textContent = 'עריכת האירוע: ' + e.title; $('send').textContent = 'שמירת שינויים'; $('cancelEdit').classList.remove('hide');
   $('noteBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function openAddFor(d) { resetForm(); $('date').value = ymd(d); document.querySelector('input[name=mode][value=event]').checked = true; syncMode(); $('noteBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('title').focus({ preventScroll: true }); }
+function openAddFor(d) { resetForm(); $('date').value = ymd(d); $('noteBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('title').focus({ preventScroll: true }); }
 $('cancelEdit').addEventListener('click', resetForm);
 function post(body) {
   body.key = KEY;
@@ -497,26 +515,68 @@ function post(body) {
 }
 $('f').addEventListener('submit', function (ev) {
   ev.preventDefault(); var m = $('msg'); m.className = 'msg'; m.textContent = '';
-  var ids = pickedKids(), md = mode(), btn = $('send');
+  var ids = pickedKids(), btn = $('send');
   function bad(t) { m.className = 'msg err'; m.textContent = t; }
-  var body;
-  if (md === 'event') {
-    if (!ids.length) return bad('בחרי לאיזה ילד או ילדים האירוע.');
-    if (!$('title').value.trim()) return bad('כתבי שם לאירוע.');
-    if (!$('date').value) return bad('בחרי תאריך.');
-    body = { action: 'save', id: EDITING ? EDITING.id : '', kids: ids.join(','), kind: $('kind').value, title: $('title').value.trim(), date: $('date').value, time: $('time').value, place: $('place').value.trim(), details: $('details').value.trim() };
-  } else {
-    if (!$('dtext').value.trim()) return bad('כתבי מה לשנות בלוח.');
-    body = { action: 'note', kids: ids.join(','), text: $('dtext').value.trim() };
-  }
+  if (!ids.length) return bad('בחרי לאיזה ילד או ילדים האירוע.');
+  if (!$('title').value.trim()) return bad('כתבי שם לאירוע.');
+  if (!$('date').value) return bad('בחרי תאריך.');
+  var body = { action: 'save', id: EDITING ? EDITING.id : '', kids: ids.join(','), kind: $('kind').value, title: $('title').value.trim(), date: $('date').value, time: $('time').value, place: $('place').value.trim(), details: $('details').value.trim() };
   btn.disabled = true; btn.textContent = 'שולחים...';
   post(body).then(function () {
-    m.className = 'msg ok';
-    m.textContent = md === 'event' ? 'נשמר. האירוע כבר בלוח.' : 'ההערה נשלחה. תוך כמה דקות היא מופיעה בדאשבורד של קלוד.';
-    var wasEdit = !!EDITING; resetForm(); m.className = 'msg ok'; m.textContent = md === 'event' ? (wasEdit ? 'השינוי נשמר.' : 'נשמר. האירוע כבר בלוח.') : 'ההערה נשלחה. תוך כמה דקות היא מופיעה בדאשבורד של קלוד.';
+    var wasEdit = !!EDITING; resetForm(); m.className = 'msg ok'; m.textContent = wasEdit ? 'השינוי נשמר.' : 'נשמר. האירוע כבר בלוח.';
     load();
   }).catch(function () { m.className = 'msg err'; m.textContent = 'לא הצלחנו לשמור. נסי שוב.'; })
     .then(function () { btn.disabled = false; btn.textContent = EDITING ? 'שמירת שינויים' : 'שליחה'; });
+});
+
+// ---- תיבה ישירה, שינויים ומיילים מבית הספר ----
+var SCHOOL = { mails: [], changes: [], replies: [] }, ALL_MAILS = false;
+function pending() { try { return JSON.parse(ls('kb-pending') || '[]'); } catch (e) { return []; } }
+function unb64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+function loadSchool() {
+  return fetch('mail.enc?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('no'); return r.json(); }).then(function (j) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(KEY), 'PBKDF2', false, ['deriveKey'])
+      .then(function (km) { return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(j.salt), iterations: 600000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); })
+      .then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(j.iv) }, key, unb64(j.ct)); })
+      .then(function (plain) { return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); })
+      .then(function (t) { SCHOOL = JSON.parse(t); renderSchool(); });
+  }).catch(function () { renderSchool(); });
+}
+function dm(iso) { var d = String(iso).slice(0, 10).split('-'); return d[2] + '.' + d[1]; }
+function renderSchool() {
+  var replies = SCHOOL.replies || [], done = replies.map(function (r) { return r.text; });
+  var wait = pending().filter(function (p) { return done.indexOf(p.text) < 0 && Date.now() - p.at < 3 * 86400e3; });
+  ls('kb-pending', JSON.stringify(wait));
+  var box = $('sent'); box.textContent = '';
+  wait.slice().reverse().forEach(function (p) { var d = el('div'); d.appendChild(el('b', null, 'התקבל, העדכון בדרך (בדרך כלל כמה דקות)')); d.appendChild(document.createTextNode(p.text)); box.appendChild(d); });
+  replies.slice(-3).reverse().forEach(function (r) { var d = el('div'); d.appendChild(el('b', null, dm(r.at) + ' · ' + r.done)); d.appendChild(document.createTextNode('ביקשת: ' + r.text)); box.appendChild(d); });
+  var ch = $('changes'); ch.textContent = '';
+  (SCHOOL.changes || []).forEach(function (c) {
+    var d = el('div', 'box chg'); d.appendChild(el('h2', null, c.title));
+    var ul = el('ul'); (c.lines || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); d.appendChild(ul); ch.appendChild(d);
+  });
+  var mails = SCHOOL.mails || [], list = $('mails'); list.textContent = '';
+  $('mailBox').classList.toggle('hide', !mails.length);
+  mails.slice(0, ALL_MAILS ? mails.length : 5).forEach(function (m) {
+    var d = el('div', 'mail'), top = el('div', 'top'), ids = kidIds(m.kids);
+    top.appendChild(kidDots(ids)); top.appendChild(document.createTextNode(kidNames(ids) + ' · ' + dm(m.date)));
+    d.appendChild(top); d.appendChild(el('h4', null, m.subject)); d.appendChild(el('div', null, m.summary));
+    if (m.todo) d.appendChild(el('div', 'todo', m.todo));
+    var a = el('a', null, 'לפתיחת המייל'); a.href = 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(m.id); a.target = '_blank'; a.rel = 'noopener'; d.appendChild(a);
+    list.appendChild(d);
+  });
+  $('moreMails').classList.toggle('hide', ALL_MAILS || mails.length <= 5);
+}
+$('moreMails').addEventListener('click', function () { ALL_MAILS = true; renderSchool(); });
+$('qf').addEventListener('submit', function (ev) {
+  ev.preventDefault(); var m = $('qmsg'), t = $('qtext').value.trim(), btn = $('qsend');
+  if (!t) { m.className = 'msg err'; m.textContent = 'כתבי מה לשנות.'; return; }
+  btn.disabled = true; m.className = 'msg'; m.textContent = 'שולחים...';
+  post({ action: 'note', kids: '', text: t }).then(function () {
+    var p = pending(); p.push({ text: t, at: Date.now() }); ls('kb-pending', JSON.stringify(p));
+    $('qtext').value = ''; m.className = 'msg ok'; m.textContent = 'נשלח. הלוח יתעדכן לבד.'; renderSchool();
+  }).catch(function () { m.className = 'msg err'; m.textContent = 'לא הצלחנו לשלוח. נסי שוב.'; })
+    .then(function () { btn.disabled = false; });
 });
 
 // ---- ניווט ----
@@ -527,11 +587,11 @@ $('today').addEventListener('click', function () { VIEW_START = weekStart(new Da
 // ---- הפעלה ----
 if (!KEY || API.indexOf('__') === 0) { $('locked').classList.remove('hide'); }
 else {
-  $('app').classList.remove('hide'); syncMode();
+  $('app').classList.remove('hide');
   try { OWN = JSON.parse(ls('kb-own') || '[]'); CLS = JSON.parse(ls('kb-cls') || '[]'); } catch (e) {}
-  render(); load();
-  setInterval(function () { if (!document.hidden && !$('ov').classList.contains('on')) load(); }, 60000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+  render(); load(); loadSchool();
+  setInterval(function () { if (!document.hidden && !$('ov').classList.contains('on')) { load(); loadSchool(); } }, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { load(); loadSchool(); } });
 }
 </script>
 </body>
