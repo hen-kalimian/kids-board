@@ -175,6 +175,11 @@ input,textarea,select{border-radius:14px}
 #practice .subj h3{margin:0 0 8px;font-size:16px;color:#386380;text-align:center}
 #practice .subj a{display:block;margin:0 0 8px;padding:12px;border-radius:16px;background:#F0F9F5;color:#3A2225;text-decoration:none;font-weight:500;text-align:center}
 #practice .none{margin:0;padding:16px 10px;color:#7A5A60;font-size:15px}
+.ttpick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.ttpick button{border:0;border-radius:18px;padding:14px 6px;background:#fff;box-shadow:0 2px 10px rgba(184,35,107,.08);font:inherit;font-weight:700;font-size:17px;color:#D14175;cursor:pointer}
+.ttpick button.on{background:#FBC5D6;color:#8A1C50}
+.tth{text-align:center;color:#386380;font-size:17px;margin:16px 0 10px}
+.ttnone{text-align:center;color:#7A5A60;margin:16px 0 4px}
 </style>
 </head>
 <body>
@@ -623,7 +628,9 @@ function renderSchool() {
   wait.slice().reverse().forEach(function (p) { var d = el('div'); d.appendChild(el('b', null, 'התקבל, העדכון בדרך (בדרך כלל תוך 10 עד 15 דקות)')); d.appendChild(document.createTextNode(p.text)); box.appendChild(d); });
   replies.slice(-3).reverse().forEach(function (r) { var d = el('div'); d.appendChild(el('b', null, dm(r.at) + ' · ' + r.done)); d.appendChild(document.createTextNode('ביקשת: ' + r.text)); box.appendChild(d); });
   var ch = $('changes'); ch.textContent = '';
+  renderTimetables(ch);
   (SCHOOL.changes || []).forEach(function (c) {
+    if (c.days) return;
     var d = el('div', 'box chg'); d.appendChild(el('h2', null, c.title));
     var ul = el('ul'); (c.lines || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); d.appendChild(ul);
     if (c.days) { var tt = el('div', 'tt'); c.days.forEach(function (x) { var col = el('div'); col.appendChild(el('b', null, x.day)); var ol = el('ol'); x.lessons.forEach(function (t) { ol.appendChild(el('li', null, t)); }); col.appendChild(ol); tt.appendChild(col); }); d.appendChild(tt); }
@@ -640,6 +647,30 @@ function renderSchool() {
     list.appendChild(d);
   });
   $('moreMails').classList.toggle('hide', ALL_MAILS || mails.length <= 5);
+}
+// מערכות שעות: אזור אחד ובחירה של ילד. כרטיס שינוי עם days ושדה kids נכנס לכאן לבד
+var TT_KID = null;
+function renderTimetables(ch) {
+  var box = el('div', 'box chg'); box.id = 'timetables';
+  box.appendChild(el('h2', null, 'מערכות שעות'));
+  var pick = el('div', 'ttpick'), view = el('div');
+  KIDS.forEach(function (k) {
+    var b = el('button', k.id === TT_KID ? 'on' : '', k.name);
+    b.type = 'button'; b.dataset.kid = k.id;
+    b.addEventListener('click', function () { TT_KID = TT_KID === k.id ? null : k.id; ch.querySelector('#timetables').remove(); var t = document.createElement('div'); renderTimetables(t); ch.insertBefore(t.firstChild, ch.firstChild); });
+    pick.appendChild(b);
+  });
+  box.appendChild(pick); box.appendChild(view);
+  if (TT_KID) {
+    var found = (SCHOOL.changes || []).filter(function (c) { return c.days && c.kids === TT_KID; });
+    if (!found.length) view.appendChild(el('p', 'ttnone', 'עוד אין כאן מערכת שעות'));
+    found.forEach(function (c) {
+      view.appendChild(el('h3', 'tth', c.title));
+      if ((c.lines || []).length) { var ul = el('ul'); c.lines.forEach(function (t) { ul.appendChild(el('li', null, t)); }); view.appendChild(ul); }
+      var tt = el('div', 'tt'); c.days.forEach(function (x) { var col = el('div'); col.appendChild(el('b', null, x.day)); var ol = el('ol'); x.lessons.forEach(function (t) { ol.appendChild(el('li', null, t)); }); col.appendChild(ol); tt.appendChild(col); }); view.appendChild(tt);
+    });
+  }
+  ch.appendChild(box);
 }
 $('moreMails').addEventListener('click', function () { ALL_MAILS = true; renderSchool(); });
 $('qf').addEventListener('submit', function (ev) {
