@@ -345,9 +345,10 @@ function pad(n) { return (n < 10 ? '0' : '') + n; }
 // ---- מפתח אישי ----
 var KEY = '';
 (function () {
-  var m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash);
-  if (m) { KEY = m[1]; ls('kb-key', KEY); }
-  else { KEY = ls('kb-key') || ''; if (KEY) try { history.replaceState(null, '', location.pathname + location.search + '#k=' + KEY); } catch (e) {} }
+  // המפתח נשמר גם ב-?k= כי הוספה למסך הבית באייפד משמיטה את מה שאחרי הסולמית
+  var m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash) || /[?&]k=([A-Za-z0-9]+)/.exec(location.search);
+  if (m) { KEY = m[1]; ls('kb-key', KEY); } else KEY = ls('kb-key') || '';
+  if (KEY) try { var q = new URLSearchParams(location.search); q.set('k', KEY); history.replaceState(null, '', location.pathname + '?' + q + '#k=' + KEY); } catch (e) {}
 })();
 
 // ---- ילדים וסוגי אירועים ----
