@@ -657,7 +657,7 @@ function renderTimetables(ch) {
   KIDS.forEach(function (k) {
     var b = el('button', k.id === TT_KID ? 'on' : '', k.name);
     b.type = 'button'; b.dataset.kid = k.id;
-    b.addEventListener('click', function () { TT_KID = TT_KID === k.id ? null : k.id; ch.querySelector('#timetables').remove(); var t = document.createElement('div'); renderTimetables(t); ch.insertBefore(t.firstChild, ch.firstChild); });
+    b.addEventListener('click', function () { TT_KID = TT_KID === k.id ? null : k.id; var t = document.createElement('div'); renderTimetables(t); var old = $('timetables'); old.parentNode.replaceChild(t.firstChild, old); });
     pick.appendChild(b);
   });
   box.appendChild(pick); box.appendChild(view);
