@@ -9,3 +9,5 @@ dbg*
 authurl.txt
 popid.txt
 art/sheet.png
+
+!art/hs/*.png
