@@ -180,6 +180,36 @@ input,textarea,select{border-radius:14px}
 .ttpick button.on{background:#FBC5D6;color:#8A1C50}
 .tth{text-align:center;color:#386380;font-size:17px;margin:16px 0 10px}
 .ttnone{text-align:center;color:#7A5A60;margin:16px 0 4px}
+.wt .wtat{text-align:center;color:#7A5A60;font-size:14px;margin:-6px 0 12px}
+.wtkid{background:#fff;border-radius:20px;box-shadow:0 2px 10px rgba(184,35,107,.08);margin-top:10px;overflow:hidden}
+.wtkid summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;text-align:center}
+.wtkid summary::-webkit-details-marker{display:none}
+.wtkid summary img{width:64px;height:64px;object-fit:contain}
+.wtkid summary b{font-size:19px;color:#D14175}
+.wtkid summary small{font-size:14px;color:#7A5A60}
+.wtkid[open] summary{background:#FDE1EA}
+.wt-daniel[open] summary{background:#D9EEFA}
+.wt-afek[open] summary{background:#E3F5EE}
+.wtsec{padding:10px 12px}
+.wtsec h4{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;font-size:16px;color:#386380}
+.wtsec h4 img{width:38px;height:38px;object-fit:contain}
+.wtrow{background:#FFF8FA;border-radius:14px;padding:10px 12px;margin-bottom:8px;text-align:center;line-height:1.5}
+.wtrow b{display:block;color:#B8236B;font-size:15px}
+.wtrow span{display:block;font-size:15px;color:#3A2225;overflow-wrap:anywhere}
+.wtrow small{display:block;font-size:13px;color:#7A5A60}
+.wtnone{margin:0;text-align:center;color:#7A5A60;font-size:14px}
+.ttp{margin-top:14px;background:#fff;border:3px solid var(--line);border-radius:26px;padding:12px 10px 14px;container-type:inline-size}
+.ttphd{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px}
+.ttphd img{width:58px;height:58px;object-fit:contain}
+.ttphd h3{margin:0;text-align:center;font-size:21px;font-weight:700;color:var(--deep);line-height:1.25}
+.ttpg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@container (min-width:560px){.ttpg{grid-template-columns:repeat(3,1fr)}}
+.ttpd{display:flex;flex-direction:column;gap:6px}
+.ttpd>b{display:block;text-align:center;border-radius:14px;padding:8px 4px;font-size:17px;color:var(--deep)}
+.ttpl{position:relative;border-radius:14px;padding:9px 20px;min-height:42px;display:flex;align-items:center;justify-content:center;text-align:center}
+.ttpl i{position:absolute;right:7px;font-style:normal;font-size:11px;color:#8B6755}
+.ttpl span{font-size:14px;font-weight:500;color:#3A2225;line-height:1.25}
+.ttpd small{text-align:center;font-size:12px;color:var(--deep);opacity:.85}
 </style>
 </head>
 <body>
@@ -628,6 +658,7 @@ function renderSchool() {
   wait.slice().reverse().forEach(function (p) { var d = el('div'); d.appendChild(el('b', null, 'התקבל, העדכון בדרך (בדרך כלל תוך 10 עד 15 דקות)')); d.appendChild(document.createTextNode(p.text)); box.appendChild(d); });
   replies.slice(-3).reverse().forEach(function (r) { var d = el('div'); d.appendChild(el('b', null, dm(r.at) + ' · ' + r.done)); d.appendChild(document.createTextNode('ביקשת: ' + r.text)); box.appendChild(d); });
   var ch = $('changes'); ch.textContent = '';
+  renderWebtop(ch);
   renderTimetables(ch);
   (SCHOOL.changes || []).forEach(function (c) {
     if (c.days) return;
@@ -648,6 +679,59 @@ function renderSchool() {
   });
   $('moreMails').classList.toggle('hide', ALL_MAILS || mails.length <= 5);
 }
+// וובטופ: שיעורי בית, הערות ומבחנים לפי ילד (מתעדכן כל יום ב-14:00)
+var WT_OPEN = {};
+function renderWebtop(ch) {
+  var w = SCHOOL.webtop; if (!w) return;
+  var box = el('div', 'box chg wt'); box.id = 'webtop';
+  box.appendChild(el('h2', null, 'וובטופ'));
+  box.appendChild(el('p', 'wtat', 'עודכן ביום ' + w.at));
+  function sec(body, art, title, rows, empty) {
+    var s = el('div', 'wtsec'), h = el('h4'), im = el('img'); im.src = 'art/hs/' + art + '.png'; im.alt = '';
+    h.appendChild(im); h.appendChild(document.createTextNode(title)); s.appendChild(h);
+    if (!rows.length) s.appendChild(el('p', 'wtnone', empty));
+    rows.forEach(function (r) { var d = el('div', 'wtrow'); if (r[0]) d.appendChild(el('b', null, r[0])); d.appendChild(el('span', null, r[1])); if (r[2]) d.appendChild(el('small', null, r[2])); s.appendChild(d); });
+    body.appendChild(s);
+  }
+  w.kids.forEach(function (k) {
+    var d = el('details', 'wtkid wt-' + k.id); d.dataset.kid = k.id; d.open = !!WT_OPEN[k.id];
+    d.addEventListener('toggle', function () { WT_OPEN[k.id] = d.open; });
+    var s = el('summary'), im = el('img'); im.src = 'art/hs/' + TT_THEME[k.id].art[0] + '.png'; im.alt = '';
+    s.appendChild(im); s.appendChild(el('b', null, k.name));
+    s.appendChild(el('small', null, k.hw.length === 0 ? 'אין שיעורי בית' : k.hw.length === 1 ? 'שיעורי בית: משימה אחת' : 'שיעורי בית: ' + k.hw.length + ' משימות'));
+    d.appendChild(s);
+    sec(d, 'checklist', 'שיעורי בית', k.hw.map(function (x) { return [x.subject, x.text, x.when]; }), 'אין שיעורי בית פתוחים');
+    sec(d, 'chat', 'הערות מהמורים', k.notes.map(function (x) { return [x.when, x.text]; }), 'אין הערות מהשבוע האחרון');
+    sec(d, 'test', 'מבחנים השבוע', k.tests.map(function (x) { return [x.when, x.title]; }), 'אין מבחנים בשבוע הקרוב');
+    box.appendChild(d);
+  });
+  if ((w.messages || []).length) sec(box, 'card', 'הודעות בוובטופ', w.messages.map(function (m) { return [m.when, m.subject, m.from]; }), '');
+  ch.appendChild(box);
+}
+
+// מערכת שעות מעוצבת, צבעים ואיורים משלה לכל ילד
+var TT_THEME = {
+  daniel: { art: ['progress', 'ideas'], c: ['#D9EEFA', '#FDE1EA', '#E3F5EE'], line: '#A9D2EE', deep: '#2E6E9E' },
+  eden: { art: ['calendar', 'letters'], c: ['#FBC5D6', '#D5EEE2', '#DDEFF8', '#FDFBD3'], line: '#FBC5D6', deep: '#B8236B' },
+  afek: { art: ['games', 'gift'], c: ['#D5EEE2', '#FDFBD3', '#FFDDE6'], line: '#9ED9BD', deep: '#2F7D66' },
+  guy: { art: ['kids', 'letters'], c: ['#EEFAF6', '#FDE1EA'], line: '#B5E8DA', deep: '#2F7D66' }
+};
+function timetableCard(c) {
+  var t = TT_THEME[c.kids] || TT_THEME.eden, card = el('div', 'ttp');
+  card.style.setProperty('--line', t.line); card.style.setProperty('--deep', t.deep);
+  var hd = el('div', 'ttphd'), a = el('img'), b = el('img'); a.src = 'art/hs/' + t.art[0] + '.png'; b.src = 'art/hs/' + t.art[1] + '.png'; a.alt = b.alt = '';
+  hd.appendChild(a); hd.appendChild(el('h3', null, c.title)); hd.appendChild(b); card.appendChild(hd);
+  var g = el('div', 'ttpg');
+  c.days.forEach(function (x, i) {
+    var m = /^(.+?) \(עד (.+)\)$/.exec(x.day), col = el('div', 'ttpd'), bg = t.c[i % t.c.length];
+    var h = el('b', null, m ? m[1] : x.day); h.style.background = bg; col.appendChild(h);
+    x.lessons.forEach(function (s, j) { var r = el('div', 'ttpl'); r.style.background = 'color-mix(in srgb, ' + bg + ' 38%, #fff)'; r.appendChild(el('i', null, String(j + 1))); r.appendChild(el('span', null, s)); col.appendChild(r); });
+    if (m) col.appendChild(el('small', null, 'מסיימים ב־' + m[2]));
+    g.appendChild(col);
+  });
+  card.appendChild(g); return card;
+}
+
 // מערכות שעות: אזור אחד ובחירה של ילד. כרטיס שינוי עם days ושדה kids נכנס לכאן לבד
 var TT_KID = null;
 function renderTimetables(ch) {
@@ -665,9 +749,7 @@ function renderTimetables(ch) {
     var found = (SCHOOL.changes || []).filter(function (c) { return c.days && c.kids === TT_KID; });
     if (!found.length) view.appendChild(el('p', 'ttnone', 'עוד אין כאן מערכת שעות'));
     found.forEach(function (c) {
-      view.appendChild(el('h3', 'tth', c.title));
-      if ((c.lines || []).length) { var ul = el('ul'); c.lines.forEach(function (t) { ul.appendChild(el('li', null, t)); }); view.appendChild(ul); }
-      var tt = el('div', 'tt'); c.days.forEach(function (x) { var col = el('div'); col.appendChild(el('b', null, x.day)); var ol = el('ol'); x.lessons.forEach(function (t) { ol.appendChild(el('li', null, t)); }); col.appendChild(ol); tt.appendChild(col); }); view.appendChild(tt);
+      view.appendChild(timetableCard(c));
     });
   }
   ch.appendChild(box);
