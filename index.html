@@ -346,8 +346,8 @@ function pad(n) { return (n < 10 ? '0' : '') + n; }
 var KEY = '';
 (function () {
   var m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash);
-  if (m) { KEY = m[1]; ls('kb-key', KEY); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
-  else KEY = ls('kb-key') || '';
+  if (m) { KEY = m[1]; ls('kb-key', KEY); }
+  else { KEY = ls('kb-key') || ''; if (KEY) try { history.replaceState(null, '', location.pathname + location.search + '#k=' + KEY); } catch (e) {} }
 })();
 
 // ---- ילדים וסוגי אירועים ----
