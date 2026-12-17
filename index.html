@@ -347,7 +347,9 @@ var KEY = '';
 (function () {
   // המפתח נשמר גם ב-?k= כי הוספה למסך הבית באייפד משמיטה את מה שאחרי הסולמית
   var m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash) || /[?&]k=([A-Za-z0-9]+)/.exec(location.search);
-  if (m) { KEY = m[1]; ls('kb-key', KEY); } else KEY = ls('kb-key') || '';
+  /* חן, 17.12.26: "אין לי בעיה שזה יהפוך לציבורי, מי שיש לו את הקישור יוכל לפתוח". קיצור במסך הבית באייפד לא שומר את המפתח מהכתובת
+     ולא את האחסון של ספארי, ולכן נפתח "הדף הזה פרטי". המפתח בתוך הדף, כך שהכתובת לבדה פותחת אותו בכל מכשיר */
+  if (m) { KEY = m[1]; ls('kb-key', KEY); } else KEY = ls('kb-key') || 'a2704e0c873f';
   if (KEY) try { var q = new URLSearchParams(location.search); q.set('k', KEY); history.replaceState(null, '', location.pathname + '?' + q + '#k=' + KEY); } catch (e) {}
 })();
 
