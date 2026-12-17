@@ -197,6 +197,13 @@ input,textarea,select{border-radius:14px}
 .wtrow b{display:block;color:#B8236B;font-size:15px}
 .wtrow span{display:block;font-size:15px;color:#3A2225;overflow-wrap:anywhere}
 .wtrow small{display:block;font-size:13px;color:#7A5A60}
+.wtchk{display:flex;justify-content:center;margin-bottom:4px;cursor:pointer}
+.wtchk input{width:26px;height:26px;accent-color:#D14175;cursor:pointer;margin:0}
+.wtrow.wtdone{opacity:.55}
+.wtrow.wtdone span{text-decoration:line-through}
+.wtrow.wtsoon{background:#FDE1EA;border:2px solid #FBC5D6}
+.wtrow.wtsoon small{color:#B8236B;font-weight:bold}
+.wttoast{background:#E3F5EE;border-radius:14px;padding:8px 12px;text-align:center;font-weight:bold;color:#2F7D66;margin:6px 0}
 .wtnone{margin:0;text-align:center;color:#7A5A60;font-size:14px}
 .ttp{margin-top:14px;background:#fff;border:3px solid var(--line);border-radius:26px;padding:12px 10px 14px;container-type:inline-size}
 .ttphd{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px}
@@ -352,6 +359,7 @@ var KEY = '';
   var m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash) || /[?&]k=([A-Za-z0-9]+)/.exec(location.search);
   /* חן, 17.12.26: "אין לי בעיה שזה יהפוך לציבורי, מי שיש לו את הקישור יוכל לפתוח". קיצור במסך הבית באייפד לא שומר את המפתח מהכתובת
      ולא את האחסון של ספארי, ולכן נפתח "הדף הזה פרטי". המפתח בתוך הדף, כך שהכתובת לבדה פותחת אותו בכל מכשיר */
+  WT_JUMP = /webtop/.test(location.hash) || /[?&]done=/.test(location.search);
   if (m) { KEY = m[1]; ls('kb-key', KEY); } else KEY = ls('kb-key') || 'a2704e0c873f';
   if (KEY) try { var q = new URLSearchParams(location.search); q.set('k', KEY); history.replaceState(null, '', location.pathname + '?' + q + '#k=' + KEY); } catch (e) {}
 })();
@@ -686,17 +694,36 @@ function renderSchool() {
   $('moreMails').classList.toggle('hide', ALL_MAILS || mails.length <= 5);
 }
 // וובטופ: שיעורי בית, הערות ומבחנים לפי ילד (מתעדכן כל יום ב-14:00)
-var WT_OPEN = {};
+var WT_OPEN = {}, WT_JUMP;
+function wtDone() { try { return JSON.parse(ls('kb-wtdone') || '{}'); } catch (e) { return {}; } }
+function wtMark(n, on) {
+  var d = wtDone(); if (on) d[n] = Date.now(); else delete d[n]; ls('kb-wtdone', JSON.stringify(d));
+  return post({ action: 'note', kids: 'webtop-done', text: (on ? 'done ' : 'open ') + n }).catch(function () {});
+}
+/* קישור מהמייל: ?done=12 מסמן את משימה 12 ופותח את אזור וובטופ */
+var WT_DONE_MSG = (/[?&]done=(\d+)/.exec(location.search) || [])[1];
+if (WT_DONE_MSG) { WT_DONE_MSG = +WT_DONE_MSG; var d0 = wtDone(); d0[WT_DONE_MSG] = Date.now(); ls('kb-wtdone', JSON.stringify(d0)); }
+window.addEventListener('load', function () {
+  if (!WT_DONE_MSG) return;
+  wtMark(WT_DONE_MSG, true);
+  try { var q = new URLSearchParams(location.search); q.delete('done'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {}
+});
 function renderWebtop(ch) {
   var w = SCHOOL.webtop; if (!w) return;
   var box = el('div', 'box chg wt'); box.id = 'webtop';
   box.appendChild(el('h2', null, 'וובטופ'));
   box.appendChild(el('p', 'wtat', 'עודכן ביום ' + w.at));
+  if (WT_DONE_MSG) { box.appendChild(el('p', 'wttoast', 'משימה ' + WT_DONE_MSG + ' סומנה כבוצעה ✓ היא תרד מהדיווח של מחר')); w.kids.forEach(function (k) { if (k.hw.some(function (x) { return x.n === WT_DONE_MSG; })) WT_OPEN[k.id] = true; }); }
   function sec(body, art, title, rows, empty) {
     var s = el('div', 'wtsec'), h = el('h4'), im = el('img'); im.src = 'art/hs/' + art + '.png'; im.alt = '';
     h.appendChild(im); h.appendChild(document.createTextNode(title)); s.appendChild(h);
     if (!rows.length) s.appendChild(el('p', 'wtnone', empty));
-    rows.forEach(function (r) { var d = el('div', 'wtrow'); if (r[0]) d.appendChild(el('b', null, r[0])); d.appendChild(el('span', null, r[1])); if (r[2]) d.appendChild(el('small', null, r[2])); s.appendChild(d); });
+    rows.forEach(function (r) { var d = el('div', 'wtrow'), x = r[3];
+      /* חן, 17.12.26: תיבת סימון ליד כל משימה. הסימון נשלח לסוכן, והמשימה יורדת מהדיווח של מחר */
+      if (x && x.n) { var lb = el('label', 'wtchk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!wtDone()[x.n]; lb.appendChild(cb); d.appendChild(lb); d.classList.toggle('wtdone', cb.checked);
+        cb.addEventListener('change', function () { wtMark(x.n, cb.checked); d.classList.toggle('wtdone', cb.checked); }); }
+      if (x && x.soon) d.classList.add('wtsoon');
+      if (r[0]) d.appendChild(el('b', null, r[0])); d.appendChild(el('span', null, r[1])); if (r[2]) d.appendChild(el('small', null, r[2])); s.appendChild(d); });
     body.appendChild(s);
   }
   w.kids.forEach(function (k) {
@@ -706,13 +733,14 @@ function renderWebtop(ch) {
     s.appendChild(im); s.appendChild(el('b', null, k.name));
     s.appendChild(el('small', null, k.hw.length === 0 ? 'אין שיעורי בית' : k.hw.length === 1 ? 'שיעורי בית: משימה אחת' : 'שיעורי בית: ' + k.hw.length + ' משימות'));
     d.appendChild(s);
-    sec(d, 'checklist', 'שיעורי בית', k.hw.map(function (x) { return [x.subject, x.text, x.when]; }), 'אין שיעורי בית פתוחים');
+    sec(d, 'checklist', 'שיעורי בית', k.hw.map(function (x) { return [x.subject, x.text, x.when, x]; }), 'אין שיעורי בית פתוחים');
     sec(d, 'chat', 'הערות מהמורים', k.notes.map(function (x) { return [x.when, x.text]; }), 'אין הערות מהשבוע האחרון');
-    sec(d, 'test', 'מבחנים השבוע', k.tests.map(function (x) { return [x.when, x.title]; }), 'אין מבחנים בשבוע הקרוב');
+    sec(d, 'test', 'מבחנים בשבועיים הקרובים', k.tests.map(function (x) { return [x.when, x.title + (x.details ? ' · החומר: ' + x.details : ''), x.left]; }), 'אין מבחנים בשבועיים הקרובים');
     box.appendChild(d);
   });
   if ((w.messages || []).length) sec(box, 'card', 'הודעות בוובטופ', w.messages.map(function (m) { return [m.when, m.subject, m.from]; }), '');
   ch.appendChild(box);
+  if (WT_JUMP && !renderWebtop.scrolled) { renderWebtop.scrolled = 1; setTimeout(function () { box.scrollIntoView({ block: 'start' }); }, 300); }
 }
 
 // מערכת שעות מעוצבת, צבעים ואיורים משלה לכל ילד
