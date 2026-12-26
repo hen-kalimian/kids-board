@@ -199,14 +199,22 @@ input,textarea,select{border-radius:14px}
 .wtrow small{display:block;font-size:13px;color:#7A5A60}
 .wtsub{background:#FFF8FA;border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .wtsub>b{display:block;text-align:center;color:#B8236B;font-size:17px;margin-bottom:4px}
-.wtline{display:flex;align-items:flex-start;gap:10px;padding:6px 0;font-size:16px;line-height:1.5;color:#3A2225;cursor:pointer;overflow-wrap:anywhere}
+.wtline{padding:8px 0;font-size:16px;line-height:1.5;color:#3A2225;overflow-wrap:anywhere}
 .wtline+.wtline{border-top:1px solid #FDE1EA}
-.wtline input{flex:none;width:26px;height:26px;accent-color:#D14175;cursor:pointer;margin:0}
-.wtline span{min-width:0}
-.wtline .wtnew{background:#FBC5D6;color:#B8236B;border-radius:8px;padding:1px 7px}
-.wtline .wtnw{white-space:nowrap}
-.wtline .wtdue{color:#B8236B}
-.wtline.wtdone{opacity:.55;text-decoration:line-through}
+.wtline .wtdue,.wtline .wtnew{color:#B8236B}
+.wtline .wthint{font-size:13px;color:#7A5A60}
+.wtchips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.wtchip{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:6px 12px;background:#fff;border:1px solid #FBC5D6;border-radius:12px;cursor:pointer;max-width:100%}
+.wtchip input{flex:none;width:24px;height:24px;accent-color:#D14175;cursor:pointer;margin:0}
+.wtchip span{min-width:0}
+.wtchip.wtnow{background:#FBC5D6;color:#B8236B;font-weight:bold}
+.wtchip.wtdone{background:#F1F8F5;border-color:#CFE8DD;color:#5E6E68;font-weight:normal}
+.wtchip.wtdone span{text-decoration:line-through}
+.wtweek{margin:0 12px 12px;border:1px solid #FBC5D6;border-radius:14px;overflow:hidden}
+.wtkid .wtweek summary,.wtkid[open] .wtweek summary{display:block;padding:12px;background:#FDE1EA;color:#B8236B;font-weight:bold;font-size:16px}
+.wtweek .wtsec{padding:10px}
+.wtfloat{position:fixed;inset-inline:16px;bottom:20px;z-index:99;max-width:420px;margin:0 auto;background:#E3F5EE;color:#22604D;border-radius:14px;padding:12px 16px;text-align:center;font-weight:bold;box-shadow:0 4px 18px rgba(58,34,37,.2)}
+.wtfloat.err{background:#FDE1EA;color:#B8236B}
 .wtsub small{display:block;text-align:center;font-size:13px;color:#7A5A60}
 .wtchk{display:flex;justify-content:center;margin-bottom:4px;cursor:pointer}
 .wtchk input{width:26px;height:26px;accent-color:#D14175;cursor:pointer;margin:0}
@@ -707,15 +715,38 @@ function renderSchool() {
 // וובטופ: שיעורי בית, הערות ומבחנים לפי ילד (מתעדכן כל יום ב-14:00)
 var WT_OPEN = {}, WT_JUMP;
 function wtDone() { try { return JSON.parse(ls('kb-wtdone') || '{}'); } catch (e) { return {}; } }
+/* לכל עמוד של כל משימה מספר קבוע (report.mjs, group.mjs): מעל מיליארד = עמוד אחד, מעל מיליון = חלק ממשימה (רק החוברת, רק הספר), אחרת = משימה שלמה.
+   במכשיר נשמר מתי סומן (חיובי) או מתי הוסר הסימון (שלילי). מה שנשמר בלוח קובע, אלא אם כאן סומן משהו חדש יותר */
+function wtItem(n) { return n > 1e9 ? Math.floor((n - 1e9) / 10000) : n > 1e6 ? Math.floor((n - 1e6) / 10) : n; }
 function wtSave(ids, on) {
-  var d = wtDone(); ids.forEach(function (n) { if (on) d[n] = Date.now(); else { delete d[n]; if (n > 1000000) delete d[Math.floor((n - 1000000) / 10)]; } }); ls('kb-wtdone', JSON.stringify(d));
+  var d = wtDone(), old = Date.now() - 30 * 86400e3; Object.keys(d).forEach(function (n) { if (Math.abs(d[n]) < old) delete d[n]; });
+  ids.forEach(function (n) { d[n] = on ? Date.now() : -Date.now(); }); ls('kb-wtdone', JSON.stringify(d));
+}
+function wtIsDone(ids, server) {
+  var d = wtDone(), ts = ((SCHOOL.webtop || {}).ts || 0) - 120000;
+  return ids.every(function (n) {
+    var keys = [n], best = 0; if (n > 1e9) keys.push(1e6 + wtItem(n) * 10 + Math.floor((n - 1e9) % 10000 / 1000)); if (n > 1e6) keys.push(wtItem(n));
+    keys.forEach(function (k) { if (d[k] && Math.abs(d[k]) > Math.abs(best)) best = d[k]; });
+    return Math.abs(best) > ts && best ? best > 0 : !!server;
+  });
+}
+/* כל התיבות שעל המסך. אותם עמודים מופיעים גם ברשימה הפתוחה וגם ב-7 הימים האחרונים, ומתעדכנים יחד */
+var WT_CHIPS = [], WT_QUEUE = Promise.resolve(), WT_TIMER;
+function wtPaint() { WT_CHIPS.forEach(function (c) { c.cb.checked = wtIsDone(c.ids, c.server); c.el.classList.toggle('wtdone', c.cb.checked); }); }
+function wtSay(t, err) {
+  var f = $('wtfloat'); if (!f) { f = el('div', 'wtfloat'); f.id = 'wtfloat'; f.setAttribute('role', 'status'); document.body.appendChild(f); }
+  f.textContent = t; f.classList.toggle('err', !!err); f.classList.remove('hide'); clearTimeout(WT_TIMER); WT_TIMER = setTimeout(function () { f.classList.add('hide'); }, err ? 7000 : 4000);
 }
 function wtMark(n, on) {
-  var ids = [].concat(n); wtSave(ids, on);
-  return post({ action: 'note', kids: 'webtop-done', text: (on ? 'done ' : 'open ') + ids.join(' ') }).catch(function () {});
+  var ids = [].concat(n), before = wtDone(); wtSave(ids, on); wtPaint();
+  WT_QUEUE = WT_QUEUE.then(function () { return post({ action: 'note', kids: 'webtop-done', text: (on ? 'done ' : 'open ') + ids.join(' ') }); }).then(function () {
+    if (!on) wtSay('הסימון הוסר. המשימה חוזרת לרשימה הפתוחה תוך כמה דקות.');
+  }).catch(function () {
+    var d = wtDone(); ids.forEach(function (x) { if (before[x]) d[x] = before[x]; else delete d[x]; }); ls('kb-wtdone', JSON.stringify(d)); wtPaint();
+    wtSay('הסימון לא נשמר. בדקי שיש אינטרנט ונסי שוב.', true);
+  });
+  return WT_QUEUE;
 }
-/* שורה מסומנת רק כשכל מה שבה סומן. מספר מעל מיליון = חלק ממשימה (רק החוברת, רק הספר) */
-function wtIsDone(ids) { var d = wtDone(); return ids.every(function (n) { return d[n] || (n > 1000000 && d[Math.floor((n - 1000000) / 10)]); }); }
 /* קישור מהמייל: ?done=12 או ?done=12-41 מסמן את השורה ופותח את אזור וובטופ */
 var WT_DONE_MSG = (/[?&]done=(\d[\d-]*)/.exec(location.search) || [])[1];
 if (WT_DONE_MSG) { WT_DONE_MSG = WT_DONE_MSG.split('-').filter(Boolean).map(Number); wtSave(WT_DONE_MSG, true); }
@@ -725,11 +756,11 @@ window.addEventListener('load', function () {
   try { var q = new URLSearchParams(location.search); q.delete('done'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {}
 });
 function renderWebtop(ch) {
-  var w = SCHOOL.webtop; if (!w) return;
+  var w = SCHOOL.webtop; WT_CHIPS = []; if (!w) return;
   var box = el('div', 'box chg wt'); box.id = 'webtop';
   box.appendChild(el('h2', null, 'וובטופ'));
   box.appendChild(el('p', 'wtat', 'עודכן ביום ' + w.at));
-  if (WT_DONE_MSG) { box.appendChild(el('p', 'wttoast', 'סומן כבוצע ✓ השורה תרד מהדיווח של מחר')); w.kids.forEach(function (k) { if (k.hw.some(function (x) { return WT_DONE_MSG.some(function (n) { return n === x.n || Math.floor((n - 1000000) / 10) === x.n; }); })) WT_OPEN[k.id] = true; }); }
+  if (WT_DONE_MSG) { box.appendChild(el('p', 'wttoast', 'סומן כבוצע ✓ זה יירד מהדיווח של מחר')); w.kids.forEach(function (k) { if (k.hw.some(function (x) { return WT_DONE_MSG.some(function (n) { return wtItem(n) === x.n; }); })) WT_OPEN[k.id] = true; }); }
   function sec(body, art, title, rows, empty) {
     var s = el('div', 'wtsec'), h = el('h4'), im = el('img'); im.src = 'art/hs/' + art + '.png'; im.alt = '';
     h.appendChild(im); h.appendChild(document.createTextNode(title)); s.appendChild(h);
@@ -742,20 +773,26 @@ function renderWebtop(ch) {
       if (r[0]) d.appendChild(el('b', null, r[0])); d.appendChild(el('span', null, r[1])); if (r[2]) d.appendChild(el('small', null, r[2])); s.appendChild(d); });
     body.appendChild(s);
   }
-  /* חן, 26.12.26: כותרת לכל מקצוע, מתחתיה חוברת, ספר ומחברת עם כל העמודים, ומה שנוסף היום מודגש. בלי תאריכים */
-  function hwSec(body, subs) {
+  /* חן, 26.12.26: כותרת לכל מקצוע, מתחתיה חוברת, ספר ומחברת, תיבת סימון לכל 2-3 עמודים, ומה שנוסף היום מודגש. בלי תאריכים */
+  function chips(row, list, now) {
+    var g = el('div', 'wtchips'); if (now) g.appendChild(el('b', 'wtnew', 'מהיום'));
+    list.forEach(function (c) {
+      var lb = el('label', 'wtchip' + (now ? ' wtnow' : '')), cb = el('input'); cb.type = 'checkbox'; lb.appendChild(cb); lb.appendChild(el('span', null, c.t)); g.appendChild(lb);
+      WT_CHIPS.push({ ids: c.ids, server: c.done, el: lb, cb: cb }); cb.addEventListener('change', function () { wtMark(c.ids, cb.checked); });
+    });
+    if (list.length) row.appendChild(g);
+  }
+  function hwSec(body, subs, week) {
     var s = el('div', 'wtsec'), h = el('h4'), im = el('img'); im.src = 'art/hs/checklist.png'; im.alt = '';
-    h.appendChild(im); h.appendChild(document.createTextNode('שיעורי בית')); s.appendChild(h);
-    if (!subs.length) s.appendChild(el('p', 'wtnone', 'אין שיעורי בית פתוחים'));
+    h.appendChild(im); h.appendChild(document.createTextNode('שיעורי בית')); if (!week) s.appendChild(h);
+    if (!subs.length) s.appendChild(el('p', 'wtnone', week ? 'לא ניתנו שיעורי בית בשבוע האחרון' : 'אין שיעורי בית פתוחים'));
     subs.forEach(function (sub) {
       var d = el('div', 'wtsub'); d.appendChild(el('b', null, sub.subject));
       sub.rows.forEach(function (r) {
-        var lb = el('label', 'wtline'), cb = el('input'), t = el('span'); cb.type = 'checkbox'; cb.checked = wtIsDone(r.ids); lb.classList.toggle('wtdone', cb.checked);
-        cb.addEventListener('change', function () { wtMark(r.ids, cb.checked); lb.classList.toggle('wtdone', cb.checked); });
-        t.appendChild(el('b', null, r.label + ':')); t.appendChild(document.createTextNode(' ' + (r.old ? r.old + ' ' : '')));
-        if (r.today) t.appendChild(el('b', 'wtnew' + (r.today.length < 22 ? ' wtnw' : ''), 'מהיום ' + r.today));
-        if (r.due) t.appendChild(el('b', 'wtdue', ' (להגשה ' + r.due + ')'));
-        lb.appendChild(cb); lb.appendChild(t); d.appendChild(lb);
+        var row = el('div', 'wtline'), all = r.chunks || [{ t: [r.old, r.today].filter(Boolean).join(', '), ids: r.ids }]; row.appendChild(el('b', null, r.label + ':'));
+        if (r.due) row.appendChild(el('b', 'wtdue', ' (להגשה ' + r.due + ')'));
+        if ((r.hints || []).length) row.appendChild(el('span', 'wthint', ' ' + r.hints.join(' · ')));
+        chips(row, all.filter(function (c) { return !c.today; })); chips(row, all.filter(function (c) { return c.today; }), true); d.appendChild(row);
       });
       if ((sub.notes || []).length) d.appendChild(el('small', null, 'המורה כתבה: ' + sub.notes.join(' · ')));
       s.appendChild(d);
@@ -769,13 +806,15 @@ function renderWebtop(ch) {
     s.appendChild(im); s.appendChild(el('b', null, k.name));
     s.appendChild(el('small', null, k.hw.length === 0 ? 'אין שיעורי בית' : k.hwg ? 'שיעורי בית: ' + k.hwg.map(function (x) { return x.subject; }).join(', ') : 'שיעורי בית: ' + k.hw.length + ' משימות'));
     d.appendChild(s);
-    if (k.hwg) hwSec(d, k.hwg); else sec(d, 'checklist', 'שיעורי בית', k.hw.map(function (x) { return [x.subject, x.text, x.when, x]; }), 'אין שיעורי בית פתוחים');
+    if (k.hwg) hwSec(d, k.hwg);
+    if (k.week) { var wk = el('details', 'wtweek'); wk.open = !!WT_OPEN[k.id + '-week']; wk.addEventListener('toggle', function () { WT_OPEN[k.id + '-week'] = wk.open; }); wk.appendChild(el('summary', null, 'שיעורי בית מ-7 הימים האחרונים')); hwSec(wk, k.week, true); d.appendChild(wk); }
+    if (!k.hwg) sec(d, 'checklist', 'שיעורי בית', k.hw.map(function (x) { return [x.subject, x.text, x.when, x]; }), 'אין שיעורי בית פתוחים');
     sec(d, 'chat', 'הערות מהמורים', k.notes.map(function (x) { return [x.when, x.text]; }), 'אין הערות מהשבוע האחרון');
     sec(d, 'test', 'מבחנים בשבועיים הקרובים', k.tests.map(function (x) { return [x.when, x.title + (x.details ? ' · החומר: ' + x.details : ''), x.left]; }), 'אין מבחנים בשבועיים הקרובים');
     box.appendChild(d);
   });
   if ((w.messages || []).length) sec(box, 'card', 'הודעות בוובטופ', w.messages.map(function (m) { return [m.when, m.subject, m.from]; }), '');
-  ch.appendChild(box);
+  ch.appendChild(box); wtPaint();
   if (WT_JUMP && !renderWebtop.scrolled) { renderWebtop.scrolled = 1; setTimeout(function () { box.scrollIntoView({ block: 'start' }); }, 300); }
 }
 
