@@ -197,6 +197,17 @@ input,textarea,select{border-radius:14px}
 .wtrow b{display:block;color:#B8236B;font-size:15px}
 .wtrow span{display:block;font-size:15px;color:#3A2225;overflow-wrap:anywhere}
 .wtrow small{display:block;font-size:13px;color:#7A5A60}
+.wtsub{background:#FFF8FA;border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.wtsub>b{display:block;text-align:center;color:#B8236B;font-size:17px;margin-bottom:4px}
+.wtline{display:flex;align-items:flex-start;gap:10px;padding:6px 0;font-size:16px;line-height:1.5;color:#3A2225;cursor:pointer;overflow-wrap:anywhere}
+.wtline+.wtline{border-top:1px solid #FDE1EA}
+.wtline input{flex:none;width:26px;height:26px;accent-color:#D14175;cursor:pointer;margin:0}
+.wtline span{min-width:0}
+.wtline .wtnew{background:#FBC5D6;color:#B8236B;border-radius:8px;padding:1px 7px}
+.wtline .wtnw{white-space:nowrap}
+.wtline .wtdue{color:#B8236B}
+.wtline.wtdone{opacity:.55;text-decoration:line-through}
+.wtsub small{display:block;text-align:center;font-size:13px;color:#7A5A60}
 .wtchk{display:flex;justify-content:center;margin-bottom:4px;cursor:pointer}
 .wtchk input{width:26px;height:26px;accent-color:#D14175;cursor:pointer;margin:0}
 .wtrow.wtdone{opacity:.55}
@@ -696,13 +707,18 @@ function renderSchool() {
 // וובטופ: שיעורי בית, הערות ומבחנים לפי ילד (מתעדכן כל יום ב-14:00)
 var WT_OPEN = {}, WT_JUMP;
 function wtDone() { try { return JSON.parse(ls('kb-wtdone') || '{}'); } catch (e) { return {}; } }
-function wtMark(n, on) {
-  var d = wtDone(); if (on) d[n] = Date.now(); else delete d[n]; ls('kb-wtdone', JSON.stringify(d));
-  return post({ action: 'note', kids: 'webtop-done', text: (on ? 'done ' : 'open ') + n }).catch(function () {});
+function wtSave(ids, on) {
+  var d = wtDone(); ids.forEach(function (n) { if (on) d[n] = Date.now(); else { delete d[n]; if (n > 1000000) delete d[Math.floor((n - 1000000) / 10)]; } }); ls('kb-wtdone', JSON.stringify(d));
 }
-/* קישור מהמייל: ?done=12 מסמן את משימה 12 ופותח את אזור וובטופ */
-var WT_DONE_MSG = (/[?&]done=(\d+)/.exec(location.search) || [])[1];
-if (WT_DONE_MSG) { WT_DONE_MSG = +WT_DONE_MSG; var d0 = wtDone(); d0[WT_DONE_MSG] = Date.now(); ls('kb-wtdone', JSON.stringify(d0)); }
+function wtMark(n, on) {
+  var ids = [].concat(n); wtSave(ids, on);
+  return post({ action: 'note', kids: 'webtop-done', text: (on ? 'done ' : 'open ') + ids.join(' ') }).catch(function () {});
+}
+/* שורה מסומנת רק כשכל מה שבה סומן. מספר מעל מיליון = חלק ממשימה (רק החוברת, רק הספר) */
+function wtIsDone(ids) { var d = wtDone(); return ids.every(function (n) { return d[n] || (n > 1000000 && d[Math.floor((n - 1000000) / 10)]); }); }
+/* קישור מהמייל: ?done=12 או ?done=12-41 מסמן את השורה ופותח את אזור וובטופ */
+var WT_DONE_MSG = (/[?&]done=(\d[\d-]*)/.exec(location.search) || [])[1];
+if (WT_DONE_MSG) { WT_DONE_MSG = WT_DONE_MSG.split('-').filter(Boolean).map(Number); wtSave(WT_DONE_MSG, true); }
 window.addEventListener('load', function () {
   if (!WT_DONE_MSG) return;
   wtMark(WT_DONE_MSG, true);
@@ -713,7 +729,7 @@ function renderWebtop(ch) {
   var box = el('div', 'box chg wt'); box.id = 'webtop';
   box.appendChild(el('h2', null, 'וובטופ'));
   box.appendChild(el('p', 'wtat', 'עודכן ביום ' + w.at));
-  if (WT_DONE_MSG) { box.appendChild(el('p', 'wttoast', 'משימה ' + WT_DONE_MSG + ' סומנה כבוצעה ✓ היא תרד מהדיווח של מחר')); w.kids.forEach(function (k) { if (k.hw.some(function (x) { return x.n === WT_DONE_MSG; })) WT_OPEN[k.id] = true; }); }
+  if (WT_DONE_MSG) { box.appendChild(el('p', 'wttoast', 'סומן כבוצע ✓ השורה תרד מהדיווח של מחר')); w.kids.forEach(function (k) { if (k.hw.some(function (x) { return WT_DONE_MSG.some(function (n) { return n === x.n || Math.floor((n - 1000000) / 10) === x.n; }); })) WT_OPEN[k.id] = true; }); }
   function sec(body, art, title, rows, empty) {
     var s = el('div', 'wtsec'), h = el('h4'), im = el('img'); im.src = 'art/hs/' + art + '.png'; im.alt = '';
     h.appendChild(im); h.appendChild(document.createTextNode(title)); s.appendChild(h);
@@ -726,14 +742,34 @@ function renderWebtop(ch) {
       if (r[0]) d.appendChild(el('b', null, r[0])); d.appendChild(el('span', null, r[1])); if (r[2]) d.appendChild(el('small', null, r[2])); s.appendChild(d); });
     body.appendChild(s);
   }
+  /* חן, 26.12.26: כותרת לכל מקצוע, מתחתיה חוברת, ספר ומחברת עם כל העמודים, ומה שנוסף היום מודגש. בלי תאריכים */
+  function hwSec(body, subs) {
+    var s = el('div', 'wtsec'), h = el('h4'), im = el('img'); im.src = 'art/hs/checklist.png'; im.alt = '';
+    h.appendChild(im); h.appendChild(document.createTextNode('שיעורי בית')); s.appendChild(h);
+    if (!subs.length) s.appendChild(el('p', 'wtnone', 'אין שיעורי בית פתוחים'));
+    subs.forEach(function (sub) {
+      var d = el('div', 'wtsub'); d.appendChild(el('b', null, sub.subject));
+      sub.rows.forEach(function (r) {
+        var lb = el('label', 'wtline'), cb = el('input'), t = el('span'); cb.type = 'checkbox'; cb.checked = wtIsDone(r.ids); lb.classList.toggle('wtdone', cb.checked);
+        cb.addEventListener('change', function () { wtMark(r.ids, cb.checked); lb.classList.toggle('wtdone', cb.checked); });
+        t.appendChild(el('b', null, r.label + ':')); t.appendChild(document.createTextNode(' ' + (r.old ? r.old + ' ' : '')));
+        if (r.today) t.appendChild(el('b', 'wtnew' + (r.today.length < 22 ? ' wtnw' : ''), 'מהיום ' + r.today));
+        if (r.due) t.appendChild(el('b', 'wtdue', ' (להגשה ' + r.due + ')'));
+        lb.appendChild(cb); lb.appendChild(t); d.appendChild(lb);
+      });
+      if ((sub.notes || []).length) d.appendChild(el('small', null, 'המורה כתבה: ' + sub.notes.join(' · ')));
+      s.appendChild(d);
+    });
+    body.appendChild(s);
+  }
   w.kids.forEach(function (k) {
     var d = el('details', 'wtkid wt-' + k.id); d.dataset.kid = k.id; d.open = !!WT_OPEN[k.id];
     d.addEventListener('toggle', function () { WT_OPEN[k.id] = d.open; });
     var s = el('summary'), im = el('img'); im.src = 'art/hs/' + TT_THEME[k.id].art[0] + '.png'; im.alt = '';
     s.appendChild(im); s.appendChild(el('b', null, k.name));
-    s.appendChild(el('small', null, k.hw.length === 0 ? 'אין שיעורי בית' : k.hw.length === 1 ? 'שיעורי בית: משימה אחת' : 'שיעורי בית: ' + k.hw.length + ' משימות'));
+    s.appendChild(el('small', null, k.hw.length === 0 ? 'אין שיעורי בית' : k.hwg ? 'שיעורי בית: ' + k.hwg.map(function (x) { return x.subject; }).join(', ') : 'שיעורי בית: ' + k.hw.length + ' משימות'));
     d.appendChild(s);
-    sec(d, 'checklist', 'שיעורי בית', k.hw.map(function (x) { return [x.subject, x.text, x.when, x]; }), 'אין שיעורי בית פתוחים');
+    if (k.hwg) hwSec(d, k.hwg); else sec(d, 'checklist', 'שיעורי בית', k.hw.map(function (x) { return [x.subject, x.text, x.when, x]; }), 'אין שיעורי בית פתוחים');
     sec(d, 'chat', 'הערות מהמורים', k.notes.map(function (x) { return [x.when, x.text]; }), 'אין הערות מהשבוע האחרון');
     sec(d, 'test', 'מבחנים בשבועיים הקרובים', k.tests.map(function (x) { return [x.when, x.title + (x.details ? ' · החומר: ' + x.details : ''), x.left]; }), 'אין מבחנים בשבועיים הקרובים');
     box.appendChild(d);
